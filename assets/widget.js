@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"}];
 }
 
 /* ============================================================
@@ -557,6 +557,68 @@ function finishQuiz(){
 }
 
 /* ============================================================
+   FLOW 6 — 60-sec consult-prep quiz (fleet second-quiz port, 2026-10-27)
+   Mirrors FLOW 5 (real-estate seller quiz 2026-10-25, hotel event quiz
+   2026-10-26). TRIGGER ORDERING (the real-estate 'buy'/'buyer' hijack
+   class, 2026-10-20): the prep trigger sits BEFORE the case-quiz trigger in
+   route() and requires the 'prep' word ('prep quiz' / 'consult prep' /
+   'consult-prep') — so 'prep quiz' can never land in the case quiz, while
+   bare 'quiz' (no 'prep') still starts the case quiz, and bare 'prep' alone
+   triggers nothing.
+   HONESTY (hard rule, same as FLOW 5): Jordan NEVER invents fees (beyond
+   existing site copy), case outcomes, win odds, or guarantees — the card
+   promises a personalized consultation plan built around the visitor's
+   priority, plus what to bring, nothing more.
+   ============================================================ */
+var PREP_PRIORS = ["Never talked to a lawyer","Talked before — second opinion","Already have a lawyer"];
+var PREP_PRIORITIES = ["Fastest response","Clear fee in writing","No fee unless we win","Private & discreet"];
+function startPrepQuiz(){
+  step = { flow:"prepquiz", i:0, data:{} };
+  say("📋 <b>The 60-second consult-prep quiz!</b><br><br>Three quick questions and I'll build your <b>consult-prep profile</b> — then a licensed attorney puts together a <b>personalized consultation plan</b> built around what matters most to you. No spam, no guesswork.<br><br><b>First: have you talked to a lawyer before?</b>", function(){
+    setChips(PREP_PRIORS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function prepQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.prior = canonChoice(t, PREP_PRIORS); step.i = 1;
+    say("Got it — <b>"+esc(d.prior)+"</b>. 📋<br><br><b>What matters most</b> to you in a consultation?", function(){
+      setChips(PREP_PRIORITIES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.priority = canonChoice(t, PREP_PRIORITIES); step.i = 2;
+    say("Noted. 📋<br><br><b>What's your name</b> for the consult-prep profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the consult-prep profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your consultation plan to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishPrepQuiz();
+    return;
+  }
+}
+function finishPrepQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Consult-prep quiz — qualified lead",
+    details:"Prior "+d.prior+" · Priority "+d.priority, source:"consult-prep quiz", kind:"prep-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 📋<br><br>Here's your <b>consult-prep profile</b>:",
+    "📋 <b>Prior:</b> "+esc(d.prior)+"<br>🎯 <b>Priority:</b> "+esc(d.priority),
+    "A licensed attorney will put together a <b>personalized consultation plan</b> built around your priority — and tell you what to bring to the consultation — when they call <b>"+esc(d.phone)+"</b>.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -566,6 +628,14 @@ function route(text){
   if(step.flow === "caseeval")  { evalStep(text); return; }
   if(step.flow === "review")    { reviewStep(parseInt(text,10) || 0); return; }
   if(step.flow === "casequiz")  { quizStep(text); return; }
+  if(step.flow === "prepquiz")  { prepQuizStep(text); return; }
+
+  /* 60-sec consult-prep quiz (fleet second-quiz port, 2026-10-27): MUST sit
+     BEFORE the case-quiz trigger — 'prep quiz' contains the word-start
+     keyword 'quiz', so the case trigger would hijack it otherwise. The prep
+     trigger requires the 'prep' word, so bare 'quiz' still starts the case
+     quiz and bare 'prep' alone triggers nothing. */
+  if(has(t,"prep quiz","consult prep","consult-prep")){ startPrepQuiz(); return; }
 
   /* 60-sec case-match quiz (fleet lead-capture pilot, 2026-10-22): word-start
      keywords only — verified that NO legal router keyword starts with 'qui',
