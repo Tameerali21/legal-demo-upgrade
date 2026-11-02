@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"}];
 }
 
 /* ============================================================
@@ -619,6 +619,72 @@ function finishPrepQuiz(){
 }
 
 /* ============================================================
+   FLOW 7 — 60-sec consult-fit quiz (fleet third-quiz port, 2026-11-02)
+   Mirrors FLOW 6 and the gym schedule-fit quiz (2026-11-01): preferred
+   consultation FORMAT + preferred TIME, not another intake — the visitor
+   picks how and when they want to talk, Jordan confirms the actual slot
+   on the call. TRIGGER ORDERING (the real-estate 'buy'/'buyer' hijack
+   class, 2026-10-20): the fit trigger sits BEFORE both the prep-quiz and
+   case-quiz triggers in route() and requires the 'fit' word ('fit quiz' /
+   'consult fit' / 'consult-fit') — so 'fit quiz' can never land in the
+   case quiz via the 'quiz' word-start match, while bare 'quiz' still
+   starts the case quiz, bare 'prep quiz' still starts the prep quiz, and
+   bare 'fit' alone triggers nothing.
+   HONESTY (hard rule, same as FLOWS 5–6): Jordan NEVER invents
+   availability, slots held, prices, case outcomes, win odds, or
+   guarantees — the card promises a consultation confirmed in the
+   visitor's preferred format and time, with the actual slot confirmed
+   on the attorney's call, nothing more.
+   ============================================================ */
+var FIT_FORMATS = ["Phone call","Video call","In person","No preference"];
+var FIT_TIMES = ["Morning","Afternoon","Evening","Weekend"];
+function startFitQuiz(){
+  step = { flow:"fitquiz", i:0, data:{} };
+  say("🗓 <b>The 60-second consult-fit quiz!</b><br><br>Three quick questions and I'll build your <b>consult-fit profile</b> — then a licensed attorney confirms your consultation in the format and at the time that suit you best. No spam, no guesswork.<br><br><b>First: how would you like your consultation?</b>", function(){
+    setChips(FIT_FORMATS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function fitQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.format = canonChoice(t, FIT_FORMATS); step.i = 1;
+    say("Got it — <b>"+esc(d.format)+"</b>. 🗓<br><br><b>What time</b> suits you best?", function(){
+      setChips(FIT_TIMES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.time = canonChoice(t, FIT_TIMES); step.i = 2;
+    say("Noted. 🗓<br><br><b>What's your name</b> for the consult-fit profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the consult-fit profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to confirm your consultation on?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishFitQuiz();
+    return;
+  }
+}
+function finishFitQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Consult-fit quiz — qualified lead",
+    details:"Format "+d.format+" · Time "+d.time, source:"consult-fit quiz", kind:"fit-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 🗓<br><br>Here's your <b>consult-fit profile</b>:",
+    "🗓 <b>Format:</b> "+esc(d.format)+"<br>🕐 <b>Time:</b> "+esc(d.time),
+    "A licensed attorney will confirm your consultation in your preferred format and time when they call <b>"+esc(d.phone)+"</b> — the actual slot is confirmed on that call, never held or promised here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -629,6 +695,15 @@ function route(text){
   if(step.flow === "review")    { reviewStep(parseInt(text,10) || 0); return; }
   if(step.flow === "casequiz")  { quizStep(text); return; }
   if(step.flow === "prepquiz")  { prepQuizStep(text); return; }
+  if(step.flow === "fitquiz")   { fitQuizStep(text); return; }
+
+  /* 60-sec consult-fit quiz (fleet third-quiz port, 2026-11-02): MUST sit
+     BEFORE both the prep-quiz and case-quiz triggers — 'fit quiz' contains
+     the word-start keyword 'quiz', so the case trigger would hijack it
+     otherwise. The fit trigger requires the 'fit' word, so bare 'quiz'
+     still starts the case quiz, bare 'prep quiz' still starts the prep
+     quiz, and bare 'fit' alone triggers nothing. */
+  if(has(t,"fit quiz","consult fit","consult-fit")){ startFitQuiz(); return; }
 
   /* 60-sec consult-prep quiz (fleet second-quiz port, 2026-10-27): MUST sit
      BEFORE the case-quiz trigger — 'prep quiz' contains the word-start
