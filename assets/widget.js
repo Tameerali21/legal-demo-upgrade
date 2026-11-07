@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"}];
 }
 
 /* ============================================================
@@ -685,6 +685,75 @@ function finishFitQuiz(){
 }
 
 /* ============================================================
+   FLOW 8 — 60-sec document-check quiz (fleet fourth-quiz port, 2026-11-07)
+   Mirrors FLOW 7 and the salon color quiz (2026-11-07): which documents
+   the visitor ALREADY has + how soon they need the review — not another
+   intake, Jordan builds a document checklist from what's ready. TRIGGER
+   ORDERING (the real-estate 'buy'/'buyer' hijack class, 2026-10-20):
+   the doc trigger sits FIRST in route(), before the fit, prep, and
+   case-quiz triggers, and requires the 'document quiz' / 'doc quiz' /
+   'document-check' words — 'document quiz' contains the word-start
+   keyword 'quiz', so the case trigger would hijack it otherwise, while
+   bare 'quiz' still starts the case quiz, 'prep quiz'/'fit quiz' still
+   start theirs, and bare 'document' alone triggers nothing (it falls
+   through to the existing estate/fallback branches as today — a plain
+   "my will document" text must NOT start the quiz).
+   HONESTY (hard rule, same as FLOWS 5–7): Jordan NEVER invents case
+   outcomes, win odds, fees, guarantees, availability, or deadlines —
+   the card promises only a document review + a personalized document
+   checklist of what's still needed, confirmed on the attorney's call,
+   with the actual review happening on that call and nothing pre-judged
+   here.
+   ============================================================ */
+var DOC_DOCS = ["Police / incident report","Medical records or bills","Contract or agreement","Photos or messages"];
+var DOC_TIMINGS = ["Before a deadline","This week","Within a month","No rush yet"];
+function startDocQuiz(){
+  step = { flow:"docquiz", i:0, data:{} };
+  say("📄 <b>The 60-second document-check quiz!</b><br><br>Three quick questions and I'll build your <b>document-check profile</b> — then a licensed attorney reviews the documents you already have and builds a <b>personalized document checklist</b> of what's still needed. No spam, no guesswork.<br><br><b>First: which documents do you already have ready?</b>", function(){
+    setChips(DOC_DOCS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function docQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.docs = canonChoice(t, DOC_DOCS); step.i = 1;
+    say("Got it — <b>"+esc(d.docs)+"</b>. 📄<br><br><b>How soon</b> do you need the review?", function(){
+      setChips(DOC_TIMINGS.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.timing = canonChoice(t, DOC_TIMINGS); step.i = 2;
+    say("Noted. 📄<br><br><b>What's your name</b> for the document-check profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the document-check profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your document checklist to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishDocQuiz();
+    return;
+  }
+}
+function finishDocQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Document-check quiz — qualified lead",
+    details:"Documents "+d.docs+" · Timing "+d.timing, source:"document quiz", kind:"doc-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 📄<br><br>Here's your <b>document-check profile</b>:",
+    "📄 <b>Documents:</b> "+esc(d.docs)+"<br>🕐 <b>Timing:</b> "+esc(d.timing),
+    "A licensed attorney will review the documents you already have, build a <b>personalized document checklist</b> of what's still needed, and confirm it when they call <b>"+esc(d.phone)+"</b> — the actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -696,6 +765,18 @@ function route(text){
   if(step.flow === "casequiz")  { quizStep(text); return; }
   if(step.flow === "prepquiz")  { prepQuizStep(text); return; }
   if(step.flow === "fitquiz")   { fitQuizStep(text); return; }
+  if(step.flow === "docquiz")   { docQuizStep(text); return; }
+
+  /* 60-sec document-check quiz (fleet fourth-quiz port, 2026-11-07): MUST sit
+     FIRST, before the fit, prep, and case-quiz triggers — 'document quiz'
+     contains the word-start keyword 'quiz', so the case trigger would
+     hijack it otherwise (the real-estate 'buy'/'buyer' hijack class,
+     2026-10-20). The doc trigger requires the 'quiz'/'document-check'
+     words, so bare 'quiz' still starts the case quiz, 'prep quiz'/'fit
+     quiz' still start theirs, and bare 'document' alone triggers nothing
+     (it falls through to the estate/fallback branches as today — a plain
+     "my will document" text must NOT start the quiz). */
+  if(has(t,"document quiz","doc quiz","document-check","document check quiz")){ startDocQuiz(); return; }
 
   /* 60-sec consult-fit quiz (fleet third-quiz port, 2026-11-02): MUST sit
      BEFORE both the prep-quiz and case-quiz triggers — 'fit quiz' contains
