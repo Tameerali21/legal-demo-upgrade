@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"}];
 }
 
 /* ============================================================
@@ -754,6 +754,81 @@ function finishDocQuiz(){
 }
 
 /* ============================================================
+   FLOW 9 — 60-sec second-opinion quiz (fleet fifth-quiz port, 2026-11-12)
+   Mirrors FLOW 8 and the salon treatment quiz (2026-11-12): for visitors
+   who ALREADY talked to another lawyer — what happened with them + what
+   matters most now. TRIGGER ORDERING (the real-estate 'buy'/'buyer'
+   hijack class, 2026-10-20): the second-opinion trigger sits FIRST in
+   route(), before the doc, fit, prep, and case-quiz triggers, and
+   requires the 'second-opinion quiz' / 'second opinion quiz' words —
+   'second-opinion quiz' contains the word-start keyword 'quiz', so the
+   case trigger would hijack it otherwise, while bare 'quiz' still starts
+   the case quiz, 'prep quiz'/'fit quiz'/'document quiz' still start
+   theirs, and bare 'second opinion' / 'another lawyer' / 'other lawyer'
+   alone trigger nothing (they fall through to the fallback / human
+   branches as today — a plain "I want a second opinion" text must NOT
+   start the quiz). ROUTER AUDIT 2026-11-12: no earlier router branch
+   matches 'second', 'opinion', 'second-opinion', 'second opinion',
+   'another lawyer' or 'other lawyer' as a quiz trigger — the only
+   'second opinion' text in the file is the PREP_PRIORS chip label
+   ("Talked before — second opinion"), which lives inside the prep-quiz
+   flow dispatch, not the router; 'another lawyer'/'other lawyer' hit
+   the existing human branch ('lawyer' keyword) as today.
+   HONESTY (hard rule, same as FLOWS 5–8): Jordan NEVER invents case
+   outcomes, win odds, fees, guarantees, availability, or deadlines —
+   the card promises only a personalized second-opinion consultation
+   plan + an attorney review of what the visitor already has, confirmed
+   on the attorney's call, with nothing pre-judged here.
+   ============================================================ */
+var SO_SITUATIONS = ["Still waiting to hear back","Unhappy with the advice","Want a second pair of eyes","Just exploring options"];
+var SO_PRIORITIES = ["Faster response","Clearer fees","Stronger strategy","Honest second opinion"];
+function startSecondOpinionQuiz(){
+  step = { flow:"secondopinionquiz", i:0, data:{} };
+  say("⚖️ <b>The 60-second second-opinion quiz!</b><br><br>Three quick questions and I'll build your <b>second-opinion profile</b> — then a licensed attorney puts together a <b>personalized second-opinion consultation plan</b> and reviews what you already have. No spam, no guesswork.<br><br><b>First: what's the situation with your previous lawyer?</b>", function(){
+    setChips(SO_SITUATIONS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function secondOpinionQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.situation = canonChoice(t, SO_SITUATIONS); step.i = 1;
+    say("Got it — <b>"+esc(d.situation)+"</b>. ⚖️<br><br><b>What matters most</b> to you now?", function(){
+      setChips(SO_PRIORITIES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.priority = canonChoice(t, SO_PRIORITIES); step.i = 2;
+    say("Noted. ⚖️<br><br><b>What's your name</b> for the second-opinion profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the second-opinion profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your second-opinion plan to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishSecondOpinionQuiz();
+    return;
+  }
+}
+function finishSecondOpinionQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Second-opinion quiz — qualified lead",
+    details:"Situation "+d.situation+" · Priority "+d.priority, source:"second-opinion quiz", kind:"secondopinion-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> ⚖️<br><br>Here's your <b>second-opinion profile</b>:",
+    "⚖️ <b>Situation:</b> "+esc(d.situation)+"<br>🎯 <b>Priority:</b> "+esc(d.priority),
+    "A licensed attorney will put together a <b>personalized second-opinion consultation plan</b> and review what you already have, and confirm it when they call <b>"+esc(d.phone)+"</b> — the actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -766,6 +841,19 @@ function route(text){
   if(step.flow === "prepquiz")  { prepQuizStep(text); return; }
   if(step.flow === "fitquiz")   { fitQuizStep(text); return; }
   if(step.flow === "docquiz")   { docQuizStep(text); return; }
+  if(step.flow === "secondopinionquiz") { secondOpinionQuizStep(text); return; }
+
+  /* 60-sec second-opinion quiz (fleet fifth-quiz port, 2026-11-12): MUST sit
+     FIRST, before the doc, fit, prep, and case-quiz triggers —
+     'second-opinion quiz' contains the word-start keyword 'quiz', so the
+     case trigger would hijack it otherwise (the real-estate 'buy'/'buyer'
+     hijack class, 2026-10-20). The trigger requires the 'second-opinion
+     quiz' / 'second opinion quiz' words, so bare 'quiz' still starts the
+     case quiz, 'prep quiz'/'fit quiz'/'document quiz' still start theirs,
+     and bare 'second opinion' / 'another lawyer' / 'other lawyer' alone
+     trigger nothing (they fall through to the fallback / human branches
+     as today). */
+  if(has(t,"second-opinion quiz","second opinion quiz")){ startSecondOpinionQuiz(); return; }
 
   /* 60-sec document-check quiz (fleet fourth-quiz port, 2026-11-07): MUST sit
      FIRST, before the fit, prep, and case-quiz triggers — 'document quiz'
