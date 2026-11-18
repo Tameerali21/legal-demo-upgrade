@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"}];
 }
 
 /* ============================================================
@@ -829,6 +829,79 @@ function finishSecondOpinionQuiz(){
 }
 
 /* ============================================================
+   FLOW 10 — 60-sec estate plan quiz (fleet sixth-quiz port, 2026-11-18)
+   Mirrors FLOW 9 and the salon treatment quiz (2026-11-12): what the
+   visitor needs (will / trust / power of attorney / probate) + when
+   they want it done — not another intake, Jordan builds an
+   estate-planning checklist from the answers. TRIGGER ORDERING (the
+   real-estate 'buy'/'buyer' hijack class, 2026-10-20): the estate
+   trigger sits FIRST in route(), before the second-opinion, doc, fit,
+   prep, and case-quiz triggers, and requires the 'estate quiz' /
+   'estate plan quiz' words — 'estate quiz' contains the word-start
+   keyword 'quiz', so the case trigger would hijack it otherwise, AND
+   it contains 'estate', so the estate info branch would hijack it too,
+   while bare 'quiz' still starts the case quiz, 'prep quiz'/'fit
+   quiz'/'document quiz'/'second-opinion quiz' still start theirs, and
+   bare 'estate' / 'estate planning' / 'probate' / 'trust' / 'wills'
+   still reach the estate info answer (a plain "my will document" text
+   must NOT start the quiz, and bare 'will' alone still falls through
+   to the graceful fallback as today).
+   HONESTY (hard rule, same as FLOWS 5–9): Jordan NEVER invents case
+   outcomes, win odds, fees, guarantees, availability, or deadlines —
+   the card promises only a personalized estate-planning checklist +
+   an attorney review of what the visitor already has, with an exact
+   written quote given AT THE CONSULTATION, confirmed on the
+   attorney's call, with nothing pre-judged here.
+   ============================================================ */
+var ESTATE_NEEDS = ["A will","A trust","Power of attorney","Probate help"];
+var ESTATE_TIMELINES = ["This month","Next few months","Just exploring"];
+function startEstateQuiz(){
+  step = { flow:"estatequiz", i:0, data:{} };
+  say("📜 <b>The 60-second estate plan quiz!</b><br><br>Three quick questions and I'll build your <b>estate-plan profile</b> — then a licensed attorney puts together a <b>personalized estate-planning checklist</b> and reviews what you already have. No spam, no guesswork.<br><br><b>First: what do you need?</b>", function(){
+    setChips(ESTATE_NEEDS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function estateQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.need = canonChoice(t, ESTATE_NEEDS); step.i = 1;
+    say("Got it — <b>"+esc(d.need)+"</b>. 📜<br><br><b>When</b> would you like this done?", function(){
+      setChips(ESTATE_TIMELINES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.timeline = canonChoice(t, ESTATE_TIMELINES); step.i = 2;
+    say("Noted. 📜<br><br><b>What's your name</b> for the estate-plan profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the estate-plan profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your estate-planning checklist to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishEstateQuiz();
+    return;
+  }
+}
+function finishEstateQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Estate-plan quiz — qualified lead",
+    details:"Need "+d.need+" · Timeline "+d.timeline, source:"estate quiz", kind:"estate-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 📜<br><br>Here's your <b>estate-plan profile</b>:",
+    "📜 <b>Need:</b> "+esc(d.need)+"<br>🕐 <b>Timeline:</b> "+esc(d.timeline),
+    "A licensed attorney will put together a <b>personalized estate-planning checklist</b> and review what you already have — and give you an exact written quote at the consultation — when they call <b>"+esc(d.phone)+"</b>. The actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -842,6 +915,21 @@ function route(text){
   if(step.flow === "fitquiz")   { fitQuizStep(text); return; }
   if(step.flow === "docquiz")   { docQuizStep(text); return; }
   if(step.flow === "secondopinionquiz") { secondOpinionQuizStep(text); return; }
+  if(step.flow === "estatequiz") { estateQuizStep(text); return; }
+
+  /* 60-sec estate plan quiz (fleet sixth-quiz port, 2026-11-18): MUST sit
+     FIRST, before the second-opinion, doc, fit, prep, and case-quiz
+     triggers — 'estate quiz' contains the word-start keyword 'quiz', so
+     the case trigger would hijack it otherwise, AND it contains
+     'estate', so the estate info branch below would hijack it too (the
+     real-estate 'buy'/'buyer' hijack class, 2026-10-20). The trigger
+     requires the 'estate quiz' / 'estate plan quiz' words, so bare
+     'quiz' still starts the case quiz, 'prep quiz'/'fit quiz'/
+     'document quiz'/'second-opinion quiz' still start theirs, and bare
+     'estate' / 'estate planning' / 'probate' / 'trust' / 'wills' still
+     reach the estate info answer — a plain "my will document" text
+     must NOT start the quiz. */
+  if(has(t,"estate quiz","estate plan quiz")){ startEstateQuiz(); return; }
 
   /* 60-sec second-opinion quiz (fleet fifth-quiz port, 2026-11-12): MUST sit
      FIRST, before the doc, fit, prep, and case-quiz triggers —
