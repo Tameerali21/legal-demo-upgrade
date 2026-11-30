@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"}];
 }
 
 /* ============================================================
@@ -902,6 +902,80 @@ function finishEstateQuiz(){
 }
 
 /* ============================================================
+   FLOW 11 — 60-sec traffic-ticket quiz (fleet seventh-quiz port, 2026-11-30)
+   Mirrors FLOW 10 and the gym goal quiz (2026-11-23): what kind of
+   ticket the visitor got + when their court date is — not another
+   intake, Jordan builds a traffic-ticket plan from the answers.
+   TRIGGER ORDERING (the real-estate 'buy'/'buyer' hijack class,
+   2026-10-20): the traffic trigger sits FIRST in route(), before the
+   estate, second-opinion, doc, fit, prep, and case-quiz triggers —
+   'traffic quiz' contains the word-start keyword 'quiz', so the case
+   trigger would hijack it otherwise, while bare 'quiz' still starts
+   the case quiz, 'prep quiz'/'fit quiz'/'document quiz'/
+   'second-opinion quiz'/'estate quiz' still start theirs, and bare
+   'traffic' / 'ticket' / 'speeding ticket' / 'i got a ticket' alone
+   trigger nothing (they fall through to the graceful fallback as
+   today — a plain "I got a speeding ticket" text must NOT start the
+   quiz). ROUTER AUDIT 2026-11-30: 'traffic'/'ticket' appear nowhere
+   else in the file — no router keyword matches them, and the DUI
+   branch ('dui'/'dwi'/'drunk'/'driving under') shares no substring
+   with them; Q1/Q2 chips contain zero router keywords.
+   HONESTY (hard rule, same as FLOWS 5–10): Jordan NEVER invents fines,
+   points, case outcomes, win odds, fees, guarantees, availability,
+   or deadlines — the card promises only a personalized traffic-ticket
+   plan + an attorney review of the ticket, with an exact written
+   quote given AT THE CONSULTATION, confirmed on the attorney's call,
+   with nothing pre-judged here.
+   ============================================================ */
+var TRAFFIC_TICKETS = ["Speeding ticket","Red-light / camera ticket","Expired plates / registration","Suspended license"];
+var TRAFFIC_TIMELINES = ["Court date this week","Court date this month","No court date yet","Just exploring"];
+function startTrafficQuiz(){
+  step = { flow:"trafficquiz", i:0, data:{} };
+  say("🚗 <b>The 60-second traffic-ticket quiz!</b><br><br>Three quick questions and I'll build your <b>traffic-ticket profile</b> — then a licensed attorney puts together a <b>personalized traffic-ticket plan</b> and reviews your ticket. No spam, no guesswork.<br><br><b>First: what kind of ticket did you get?</b>", function(){
+    setChips(TRAFFIC_TICKETS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function trafficQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.ticket = canonChoice(t, TRAFFIC_TICKETS); step.i = 1;
+    say("Got it — <b>"+esc(d.ticket)+"</b>. 🚗<br><br><b>When</b> is your court date?", function(){
+      setChips(TRAFFIC_TIMELINES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.timeline = canonChoice(t, TRAFFIC_TIMELINES); step.i = 2;
+    say("Noted. 🚗<br><br><b>What's your name</b> for the traffic-ticket profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the traffic-ticket profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your traffic-ticket plan to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishTrafficQuiz();
+    return;
+  }
+}
+function finishTrafficQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Traffic-ticket quiz — qualified lead",
+    details:"Ticket "+d.ticket+" · Timeline "+d.timeline, source:"traffic quiz", kind:"traffic-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 🚗<br><br>Here's your <b>traffic-ticket profile</b>:",
+    "🚗 <b>Ticket:</b> "+esc(d.ticket)+"<br>🕐 <b>Timeline:</b> "+esc(d.timeline),
+    "A licensed attorney will put together a <b>personalized traffic-ticket plan</b> and review your ticket — and give you an exact written quote at the consultation — when they call <b>"+esc(d.phone)+"</b>. The actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -916,18 +990,31 @@ function route(text){
   if(step.flow === "docquiz")   { docQuizStep(text); return; }
   if(step.flow === "secondopinionquiz") { secondOpinionQuizStep(text); return; }
   if(step.flow === "estatequiz") { estateQuizStep(text); return; }
+  if(step.flow === "trafficquiz") { trafficQuizStep(text); return; }
+
+  /* 60-sec traffic-ticket quiz (fleet seventh-quiz port, 2026-11-30): MUST sit
+     FIRST, before the estate, second-opinion, doc, fit, prep, and case-quiz
+     triggers — 'traffic quiz' contains the word-start keyword 'quiz', so the
+     case trigger would hijack it otherwise (the real-estate 'buy'/'buyer'
+     hijack class, 2026-10-20). The trigger requires the 'traffic quiz' /
+     'ticket quiz' / 'traffic-ticket quiz' words, so bare 'quiz' still starts
+     the case quiz, 'prep quiz'/'fit quiz'/'document quiz'/'second-opinion
+     quiz'/'estate quiz' still start theirs, and bare 'traffic' / 'ticket' /
+     'speeding ticket' / 'i got a ticket' alone trigger nothing (they fall
+     through to the graceful fallback as today). */
+  if(has(t,"traffic quiz","ticket quiz","traffic-ticket quiz")){ startTrafficQuiz(); return; }
 
   /* 60-sec estate plan quiz (fleet sixth-quiz port, 2026-11-18): MUST sit
-     FIRST, before the second-opinion, doc, fit, prep, and case-quiz
-     triggers — 'estate quiz' contains the word-start keyword 'quiz', so
-     the case trigger would hijack it otherwise, AND it contains
-     'estate', so the estate info branch below would hijack it too (the
-     real-estate 'buy'/'buyer' hijack class, 2026-10-20). The trigger
-     requires the 'estate quiz' / 'estate plan quiz' words, so bare
-     'quiz' still starts the case quiz, 'prep quiz'/'fit quiz'/
-     'document quiz'/'second-opinion quiz' still start theirs, and bare
-     'estate' / 'estate planning' / 'probate' / 'trust' / 'wills' still
-     reach the estate info answer — a plain "my will document" text
+     BEFORE the second-opinion, doc, fit, prep, and case-quiz triggers
+     (second only to the traffic trigger above) — 'estate quiz' contains
+     the word-start keyword 'quiz', so the case trigger would hijack it
+     otherwise, AND it contains 'estate', so the estate info branch below
+     would hijack it too (the real-estate 'buy'/'buyer' hijack class,
+     2026-10-20). The trigger requires the 'estate quiz' / 'estate plan
+     quiz' words, so bare 'quiz' still starts the case quiz, 'prep quiz'/
+     'fit quiz'/'document quiz'/'second-opinion quiz' still start theirs,
+     and bare 'estate' / 'estate planning' / 'probate' / 'trust' / 'wills'
+     still reach the estate info answer — a plain "my will document" text
      must NOT start the quiz. */
   if(has(t,"estate quiz","estate plan quiz")){ startEstateQuiz(); return; }
 
