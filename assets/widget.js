@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz, 12th = injury quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz, 12th = injury quiz, 13th = bankruptcy quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"},{label:"🤕 60-sec injury quiz",value:"injury quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"},{label:"🤕 60-sec injury quiz",value:"injury quiz"},{label:"💳 60-sec bankruptcy quiz",value:"bankruptcy quiz"}];
 }
 
 /* ============================================================
@@ -1060,6 +1060,95 @@ function finishInjuryQuiz(){
 }
 
 /* ============================================================
+   FLOW 13 — 60-sec bankruptcy quiz (fleet ninth-quiz port, 2026-12-11)
+   Mirrors FLOW 12 and the gym goal quiz (2026-11-23): what kind of
+   debt pressure the visitor is under + how soon they want a plan —
+   not another intake, Jordan builds a bankruptcy plan from the
+   answers.
+   TRIGGER ORDERING (the real-estate 'buy'/'buyer' hijack class,
+   2026-10-20): the bankruptcy trigger sits FIRST in route(), before
+   the injury, traffic, estate, second-opinion, doc, fit, prep, and
+   case-quiz triggers — 'bankruptcy quiz' contains the word-start
+   keyword 'quiz', so the case trigger would hijack it otherwise,
+   while bare 'quiz' still starts the case quiz, 'prep quiz'/'fit
+   quiz'/'document quiz'/'second-opinion quiz'/'estate quiz'/
+   'traffic quiz'/'injury quiz' still start theirs, and bare
+   'bankruptcy' / 'debt' / 'garnishment' alone trigger nothing
+   (they fall through to the graceful fallback as today — a plain
+   "I am drowning in debt" text must NOT start the quiz).
+   ROUTER AUDIT 2026-12-11 (candidates audited, verified in code):
+   'custody quiz' REJECTED — 'in custody' is an emergency-branch
+   keyword, 'custod' is a family-branch + booking-matcher keyword,
+   and "Someone's in custody" is an after-hours chip (criminal vs
+   child-custody blur). 'divorce quiz' REJECTED — 'divorce' is a
+   family-branch + booking-matcher keyword and family law is already
+   a case-quiz/booking matter. 'dui quiz' REJECTED — 'dui' drives
+   the after-hours + DUI-info branches and DUI defense is a booking
+   matter. 'probate quiz' REJECTED — 'probate' is an estate-branch
+   keyword, a booking-matcher keyword, and already an estate-quiz
+   Q1 chip ("Probate help"). 'bankruptcy'/'immigration'/
+   'employment'/'landlord' all appear NOWHERE else in the file;
+   bankruptcy chosen as the cleanest high-intent consumer topic.
+   No router keyword matches 'bankruptcy'/'debt'/'garnishment',
+   the trigger requires the 'bankruptcy quiz' words (NOT bare
+   'bankruptcy'), and the Q1/Q2 chip labels probed standalone reach
+   the graceful fallback — zero router keywords in any chip.
+   HONESTY (hard rule, same as FLOWS 5–12): Jordan NEVER invents
+   discharge outcomes, debts erased, fees, availability, or
+   deadlines — the card promises only a personalized bankruptcy
+   plan + an attorney review of the visitor's debt picture, with
+   an exact written quote given AT THE CONSULTATION, confirmed on
+   the attorney's call, with nothing pre-judged here.
+   ============================================================ */
+var BANKRUPTCY_PRESSURES = ["Credit cards maxed out","Wages being garnished","Behind on house payments","Lawsuit filed against me"];
+var BANKRUPTCY_TIMELINES = ["Pressure is building now","This month","Next few months","Just exploring"];
+function startBankruptcyQuiz(){
+  step = { flow:"bankruptcyquiz", i:0, data:{} };
+  say("💳 <b>The 60-second bankruptcy quiz!</b><br><br>Three quick questions and I'll build your <b>bankruptcy profile</b> — then a licensed attorney puts together a <b>personalized bankruptcy plan</b> and reviews your debt picture. No spam, no guesswork.<br><br><b>First: what kind of debt pressure are you under?</b>", function(){
+    setChips(BANKRUPTCY_PRESSURES.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function bankruptcyQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.pressure = canonChoice(t, BANKRUPTCY_PRESSURES); step.i = 1;
+    say("Got it — <b>"+esc(d.pressure)+"</b>. 💳<br><br><b>How soon</b> do you want a plan?", function(){
+      setChips(BANKRUPTCY_TIMELINES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.timeline = canonChoice(t, BANKRUPTCY_TIMELINES); step.i = 2;
+    say("Noted. 💳<br><br><b>What's your name</b> for the bankruptcy profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the bankruptcy profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your bankruptcy plan to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishBankruptcyQuiz();
+    return;
+  }
+}
+function finishBankruptcyQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Bankruptcy quiz — qualified lead",
+    details:"Pressure "+d.pressure+" · Timeline "+d.timeline, source:"bankruptcy quiz", kind:"bankruptcy-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 💳<br><br>Here's your <b>bankruptcy profile</b>:",
+    "💳 <b>Debt pressure:</b> "+esc(d.pressure)+"<br>🕐 <b>Timeline:</b> "+esc(d.timeline),
+    "A licensed attorney will put together a <b>personalized bankruptcy plan</b> and review your debt picture — and give you an exact written quote at the consultation — when they call <b>"+esc(d.phone)+"</b>. The actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -1076,6 +1165,20 @@ function route(text){
   if(step.flow === "estatequiz") { estateQuizStep(text); return; }
   if(step.flow === "trafficquiz") { trafficQuizStep(text); return; }
   if(step.flow === "injuryquiz") { injuryQuizStep(text); return; }
+  if(step.flow === "bankruptcyquiz") { bankruptcyQuizStep(text); return; }
+
+  /* 60-sec bankruptcy quiz (fleet ninth-quiz port, 2026-12-11): MUST sit
+     FIRST, before the injury, traffic, estate, second-opinion, doc, fit,
+     prep, and case-quiz triggers — 'bankruptcy quiz' contains the
+     word-start keyword 'quiz', so the case trigger would hijack it
+     otherwise (the real-estate 'buy'/'buyer' hijack class, 2026-10-20).
+     The trigger requires the 'bankruptcy quiz' words, so bare 'quiz'
+     still starts the case quiz, 'prep quiz'/'fit quiz'/'document quiz'/
+     'second-opinion quiz'/'estate quiz'/'traffic quiz'/'injury quiz'
+     still start theirs, and bare 'bankruptcy' / 'debt' / 'garnishment'
+     alone trigger nothing (they fall through to the graceful fallback
+     as today). */
+  if(has(t,"bankruptcy quiz")){ startBankruptcyQuiz(); return; }
 
   /* 60-sec injury quiz (fleet eighth-quiz port, 2026-12-06): MUST sit
      FIRST, before the traffic, estate, second-opinion, doc, fit, prep, and
