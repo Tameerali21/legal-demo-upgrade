@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz, 12th = injury quiz, 13th = bankruptcy quiz, 14th = immigration quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz, 12th = injury quiz, 13th = bankruptcy quiz, 14th = immigration quiz, 15th = employment quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"},{label:"🤕 60-sec injury quiz",value:"injury quiz"},{label:"💳 60-sec bankruptcy quiz",value:"bankruptcy quiz"},{label:"🛂 60-sec immigration quiz",value:"immigration quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"},{label:"🤕 60-sec injury quiz",value:"injury quiz"},{label:"💳 60-sec bankruptcy quiz",value:"bankruptcy quiz"},{label:"🛂 60-sec immigration quiz",value:"immigration quiz"},{label:"💼 60-sec employment quiz",value:"employment quiz"}];
 }
 
 /* ============================================================
@@ -1239,6 +1239,100 @@ function finishImmigrationQuiz(){
 }
 
 /* ============================================================
+   FLOW 15 — 60-sec employment quiz (fleet eleventh-quiz port, 2026-12-21)
+   Mirrors FLOW 14 and the gym goal quiz (2026-11-23): what kind of
+   workplace problem the visitor has + where they are in the
+   process — not another intake, Jordan builds an employment plan
+   from the answers.
+   TRIGGER ORDERING (the real-estate 'buy'/'buyer' hijack class,
+   2026-10-20): the employment trigger sits FIRST in route(), before
+   the immigration, bankruptcy, injury, traffic, estate,
+   second-opinion, doc, fit, prep, and case-quiz triggers —
+   'employment quiz' contains the word-start keyword 'quiz', so the
+   case trigger would hijack it otherwise, while bare 'quiz' still
+   starts the case quiz, 'prep quiz'/'fit quiz'/'document quiz'/
+   'second-opinion quiz'/'estate quiz'/'traffic quiz'/'injury quiz'/
+   'bankruptcy quiz'/'immigration quiz' still start theirs, and bare
+   'employment' / 'fired' / 'wrongful termination' alone trigger
+   nothing (they fall through to the graceful fallback as today — a
+   plain "I was fired" text must NOT start the quiz).
+   ROUTER AUDIT 2026-12-21 (candidates audited, verified in code):
+   'employment'/'landlord'/'disability'/'tax'/'elder'/'adoption'/
+   'mediation'/'arbitration' appear nowhere in widget.js/index.html
+   outside the FLOW 13/14 audit comments — no router keyword, Q1/Q2
+   chip, or booking matter matches any of them. Employment chosen
+   as the highest-intent consumer topic (wrongful termination /
+   unpaid pay / harassment / discrimination). Landlord rejected as
+   lower-ticket tenant work; disability blurs into the injury
+   quiz's medical-care angle; tax blurs into accountant work; elder
+   blurs into the estate quiz; adoption blurs into the family-law
+   booking matter; mediation/arbitration are processes, not
+   consumer matters. Employment vs injury: Q1 deliberately avoids
+   the injury quiz's "Hurt at work" phrasing and every injury
+   router keyword ('injur'/'hurt'/'crash'/'accident'/'slip'/'fall'/
+   'dog bite'), and avoids 'wages' (bankruptcy "Wages being
+   garnished" chip) — "Missing paychecks" instead. No router
+   keyword matches 'employment'/'fired'/'wrongful termination', the
+   trigger requires the 'employment quiz' words (NOT bare
+   'employment'), and the Q1/Q2 chip labels probed standalone reach
+   the graceful fallback — zero router keywords in any chip.
+   HONESTY (hard rule, same as FLOWS 5-14): Jordan NEVER invents
+   reinstatement, settlement amounts, eligibility determinations,
+   fees, guarantees, availability, or deadlines — the card promises
+   only a personalized employment plan + an attorney review of the
+   visitor's situation, with an exact written quote given AT THE
+   CONSULTATION, confirmed on the attorney's call, with nothing
+   pre-judged here.
+   ============================================================ */
+var EMPLOYMENT_ISSUES = ["Fired without warning","Missing paychecks","Workplace harassment","Discrimination concerns"];
+var EMPLOYMENT_STAGES = ["Happened this week","Happened this month","Still in that job","Just exploring"];
+function startEmploymentQuiz(){
+  step = { flow:"employmentquiz", i:0, data:{} };
+  say("💼 <b>The 60-second employment quiz!</b><br><br>Three quick questions and I'll build your <b>employment profile</b> — then a licensed attorney puts together a <b>personalized employment plan</b> and reviews your situation. No spam, no guesswork.<br><br><b>First: what kind of workplace problem are you facing?</b>", function(){
+    setChips(EMPLOYMENT_ISSUES.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function employmentQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.issue = canonChoice(t, EMPLOYMENT_ISSUES); step.i = 1;
+    say("Got it — <b>"+esc(d.issue)+"</b>. 💼<br><br><b>Where are you</b> in the process?", function(){
+      setChips(EMPLOYMENT_STAGES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.stage = canonChoice(t, EMPLOYMENT_STAGES); step.i = 2;
+    say("Noted. 💼<br><br><b>What's your name</b> for the employment profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the employment profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your employment plan to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishEmploymentQuiz();
+    return;
+  }
+}
+function finishEmploymentQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Employment quiz — qualified lead",
+    details:"Issue "+d.issue+" · Stage "+d.stage, source:"employment quiz", kind:"employment-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 💼<br><br>Here's your <b>employment profile</b>:",
+    "💼 <b>Issue:</b> "+esc(d.issue)+"<br>🕐 <b>Stage:</b> "+esc(d.stage),
+    "A licensed attorney will put together a <b>personalized employment plan</b> and review your situation — and give you an exact written quote at the consultation — when they call <b>"+esc(d.phone)+"</b>. The actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -1257,6 +1351,20 @@ function route(text){
   if(step.flow === "injuryquiz") { injuryQuizStep(text); return; }
   if(step.flow === "bankruptcyquiz") { bankruptcyQuizStep(text); return; }
   if(step.flow === "immigrationquiz") { immigrationQuizStep(text); return; }
+  if(step.flow === "employmentquiz") { employmentQuizStep(text); return; }
+
+  /* 60-sec employment quiz (fleet eleventh-quiz port, 2026-12-21): MUST sit
+     FIRST, before the immigration, bankruptcy, injury, traffic, estate,
+     second-opinion, doc, fit, prep, and case-quiz triggers — 'employment
+     quiz' contains the word-start keyword 'quiz', so the case trigger would
+     hijack it otherwise (the real-estate 'buy'/'buyer' hijack class,
+     2026-10-20). The trigger requires the 'employment quiz' words, so bare
+     'quiz' still starts the case quiz, 'prep quiz'/'fit quiz'/'document
+     quiz'/'second-opinion quiz'/'estate quiz'/'traffic quiz'/'injury quiz'/
+     'bankruptcy quiz'/'immigration quiz' still start theirs, and bare
+     'employment' / 'fired' / 'wrongful termination' alone trigger nothing
+     (they fall through to the graceful fallback as today). */
+  if(has(t,"employment quiz")){ startEmploymentQuiz(); return; }
 
   /* 60-sec immigration quiz (fleet tenth-quiz port, 2026-12-16): MUST sit
      FIRST, before the bankruptcy, injury, traffic, estate, second-opinion,
