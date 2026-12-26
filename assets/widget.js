@@ -493,9 +493,9 @@ function reviewStep(n){
 function text0(){ return lastUserText; }
 var lastUserText = "";
 
-/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz, 12th = injury quiz, 13th = bankruptcy quiz, 14th = immigration quiz, 15th = employment quiz) ---------- */
+/* ---------- default greeting/fallback chips (5th = case quiz, 6th = prep quiz, 7th = fit quiz, 8th = doc quiz, 9th = second-opinion quiz, 10th = estate plan quiz, 11th = traffic-ticket quiz, 12th = injury quiz, 13th = bankruptcy quiz, 14th = immigration quiz, 15th = employment quiz, 16th = adoption quiz) ---------- */
 function defaultChips(){
-  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"},{label:"🤕 60-sec injury quiz",value:"injury quiz"},{label:"💳 60-sec bankruptcy quiz",value:"bankruptcy quiz"},{label:"🛂 60-sec immigration quiz",value:"immigration quiz"},{label:"💼 60-sec employment quiz",value:"employment quiz"}];
+  return [{label:"Free consultation",value:"book"},{label:"Do I have a case?",value:"evaluate"},{label:"Practice areas",value:"practice areas"},{label:"🚨 Urgent help",value:"emergency"},{label:"🧲 60-sec case quiz",value:"quiz"},{label:"📋 60-sec consult-prep quiz",value:"prep quiz"},{label:"🗓 60-sec consult-fit quiz",value:"fit quiz"},{label:"📄 60-sec document-check quiz",value:"document quiz"},{label:"⚖️ 60-sec second-opinion quiz",value:"second-opinion quiz"},{label:"📜 60-sec estate plan quiz",value:"estate quiz"},{label:"🚗 60-sec traffic-ticket quiz",value:"traffic quiz"},{label:"🤕 60-sec injury quiz",value:"injury quiz"},{label:"💳 60-sec bankruptcy quiz",value:"bankruptcy quiz"},{label:"🛂 60-sec immigration quiz",value:"immigration quiz"},{label:"💼 60-sec employment quiz",value:"employment quiz"},{label:"👶 60-sec adoption quiz",value:"adoption quiz"}];
 }
 
 /* ============================================================
@@ -1333,6 +1333,104 @@ function finishEmploymentQuiz(){
 }
 
 /* ============================================================
+   FLOW 16 — 60-sec adoption quiz (fleet twelfth-quiz port, 2026-12-26)
+   Mirrors FLOW 15 and the gym accountability quiz (2026-12-25): what
+   kind of adoption the visitor is considering + where they are in
+   the process — not another intake, Jordan builds an adoption plan
+   from the answers. Adoption sits inside the page's claimed Family
+   Law practice area (index.html: divorce, custody, child support);
+   framed ONLY as a general consultation / attorney review — no
+   eligibility, approval, placement, or timeline is ever promised.
+   TRIGGER ORDERING (the real-estate 'buy'/'buyer' hijack class,
+   2026-10-20): the adoption trigger sits FIRST in route(), before
+   the employment, immigration, bankruptcy, injury, traffic, estate,
+   second-opinion, doc, fit, prep, and case-quiz triggers —
+   'adoption quiz' contains the word-start keyword 'quiz', so the
+   case trigger would hijack it otherwise, while bare 'quiz' still
+   starts the case quiz, 'prep quiz'/'fit quiz'/'document quiz'/
+   'second-opinion quiz'/'estate quiz'/'traffic quiz'/'injury quiz'/
+   'bankruptcy quiz'/'immigration quiz'/'employment quiz' still
+   start theirs, and bare 'adoption' / 'adopt' / 'adopting' alone
+   trigger nothing (they fall through to the graceful fallback as
+   today — a plain "I want to adopt" text must NOT start the quiz).
+   ROUTER AUDIT 2026-12-26 (candidates re-audited, verified in
+   code): 'landlord'/'disability'/'tax'/'elder'/'adoption'/
+   'mediation'/'arbitration' appear nowhere in widget.js/index.html
+   outside the FLOW 13/14/15 audit comments — no router keyword
+   (147 has(t,...) keywords scanned), Q1/Q2 chip of the 11 existing
+   quizzes, or booking matter (MATTERS + matter matcher) matches
+   any of them; 'adoption quiz' matches only the word-start 'quiz'
+   owned by the case quiz, ordered after. Adoption chosen as the
+   highest-intent remaining consumer topic, grounded in the claimed
+   Family Law practice area. Rejected: landlord (lower-ticket
+   tenant work, unclaimed), disability (blurs into the injury
+   quiz's medical-care angle, unclaimed), tax (accountant work,
+   unclaimed), elder (blurs into the estate quiz), mediation /
+   arbitration (processes, not consumer matters), guardianship
+   (elder/estate blur, unclaimed), expungement (DUI/criminal blur,
+   unclaimed), eviction (landlord-tenant, unclaimed), prenup
+   (narrower, wedding-timing), paternity (custody/support router
+   blur). Adoption vs family branch: Q1/Q2 labels deliberately
+   avoid every router keyword — 'child'/'family'/'custod'/'support'/
+   'divorce'/'consult'/'book'/'fee'/'call'/'attorney' — probed
+   standalone they reach the graceful fallback.
+   HONESTY (hard rule, same as FLOWS 5-15): Jordan NEVER invents
+   eligibility, approval or placement outcomes, fees, guarantees,
+   availability, or deadlines/timelines — the card promises only a
+   personalized adoption plan + an attorney review of the visitor's
+   situation, with an exact written quote given AT THE
+   CONSULTATION, confirmed on the attorney's call, with nothing
+   pre-judged here.
+   ============================================================ */
+var ADOPTION_PATHS = ["Adopting a newborn","Stepparent adoption","Relative adoption","Agency adoption"];
+var ADOPTION_STAGES = ["Just starting out","Home study underway","Paperwork in progress","Just exploring"];
+function startAdoptionQuiz(){
+  step = { flow:"adoptionquiz", i:0, data:{} };
+  say("👶 <b>The 60-second adoption quiz!</b><br><br>Three quick questions and I'll build your <b>adoption profile</b> — then a licensed attorney puts together a <b>personalized adoption plan</b> and reviews your situation. No spam, no guesswork.<br><br><b>First: what kind of adoption are you considering?</b>", function(){
+    setChips(ADOPTION_PATHS.map(function(r){ return {label:r, value:r}; }));
+  });
+}
+function adoptionQuizStep(text){
+  var t = text.trim(), d = step.data;
+  if(step.i === 0){
+    d.path = canonChoice(t, ADOPTION_PATHS); step.i = 1;
+    say("Got it — <b>"+esc(d.path)+"</b>. 👶<br><br><b>Where are you</b> in the process?", function(){
+      setChips(ADOPTION_STAGES.map(function(x){ return {label:x, value:x}; }));
+    });
+    return;
+  }
+  if(step.i === 1){
+    d.stage = canonChoice(t, ADOPTION_STAGES); step.i = 2;
+    say("Noted. 👶<br><br><b>What's your name</b> for the adoption profile?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 2){
+    var nm = t;
+    if(nm.length < 2 || nm.length > 40){ say("And your <b>name</b> for the adoption profile?"); return; }
+    d.name = nm; step.i = 3;
+    say("Thanks, <b>"+esc(nm)+"</b>! And the best <b>number</b> to send your adoption plan to?", function(){ setChips([]); });
+    return;
+  }
+  if(step.i === 3){
+    if(digits(t).length < 7){ say("Hmm, that doesn't look like a complete number — mind double-checking it? <i>(digits only is fine)</i>"); return; }
+    d.phone = t;
+    finishAdoptionQuiz();
+    return;
+  }
+}
+function finishAdoptionQuiz(){
+  var d = step.data;
+  saveLead({ name:d.name, phone:d.phone, topic:"Adoption quiz — qualified lead",
+    details:"Path "+d.path+" · Stage "+d.stage, source:"adoption quiz", kind:"adoption-quiz" });
+  step = { flow:null, i:0, data:{} };
+  sayMany([
+    "✅ <b>Quiz complete!</b> 👶<br><br>Here's your <b>adoption profile</b>:",
+    "👶 <b>Path:</b> "+esc(d.path)+"<br>🕐 <b>Stage:</b> "+esc(d.stage),
+    "A licensed attorney will put together a <b>personalized adoption plan</b> and review your situation — and give you an exact written quote at the consultation — when they call <b>"+esc(d.phone)+"</b>. The actual review happens on that call, nothing is pre-judged here.<br><br>That's the whole point — <b>every visitor becomes a consultation</b>, not a missed customer. Anything else I can help with? 🤔"
+  ], function(){ setChips(defaultChips()); });
+}
+
+/* ============================================================
    router — word-start keyword matching (proven standard, 2026-10-03)
    ============================================================ */
 function route(text){
@@ -1352,6 +1450,20 @@ function route(text){
   if(step.flow === "bankruptcyquiz") { bankruptcyQuizStep(text); return; }
   if(step.flow === "immigrationquiz") { immigrationQuizStep(text); return; }
   if(step.flow === "employmentquiz") { employmentQuizStep(text); return; }
+  if(step.flow === "adoptionquiz") { adoptionQuizStep(text); return; }
+
+  /* 60-sec adoption quiz (fleet twelfth-quiz port, 2026-12-26): MUST sit
+     FIRST, before the employment, immigration, bankruptcy, injury, traffic,
+     estate, second-opinion, doc, fit, prep, and case-quiz triggers —
+     'adoption quiz' contains the word-start keyword 'quiz', so the case
+     trigger would hijack it otherwise (the real-estate 'buy'/'buyer' hijack
+     class, 2026-10-20). The trigger requires the 'adoption quiz' words, so
+     bare 'quiz' still starts the case quiz, 'prep quiz'/'fit quiz'/'document
+     quiz'/'second-opinion quiz'/'estate quiz'/'traffic quiz'/'injury quiz'/
+     'bankruptcy quiz'/'immigration quiz'/'employment quiz' still start
+     theirs, and bare 'adoption' / 'adopt' / 'adopting' alone trigger nothing
+     (they fall through to the graceful fallback as today). */
+  if(has(t,"adoption quiz")){ startAdoptionQuiz(); return; }
 
   /* 60-sec employment quiz (fleet eleventh-quiz port, 2026-12-21): MUST sit
      FIRST, before the immigration, bankruptcy, injury, traffic, estate,
